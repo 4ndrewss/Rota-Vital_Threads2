@@ -302,3 +302,7 @@ do projeto foram gerenciados via Trello.
 
 O relatório completo com justificativa, metodologia, resultados e análise está disponível em:
 [`relatorio_rota_vital.pdf`](./docs/relatorio_rota_vital.pdf)
+
+## Simplificações assumidas
+- O Estoque (EstoqueEmMemoria) e as guias de transporte (GuiaRepositoryEmMemoria) ficam em memória: os dados somem quando a API reinicia. Só as requisições são gravadas no Postgres.
+- Os endpoints não validam entrada (ex: quantidade negativa).

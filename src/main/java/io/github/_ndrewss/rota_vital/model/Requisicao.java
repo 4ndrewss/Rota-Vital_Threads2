@@ -3,16 +3,17 @@ package io.github._ndrewss.rota_vital.model;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import io.github._ndrewss.rota_vital.requisicoes.negocio.dominio.StatusRequisicao;
+
 /**
- * Representa uma requisição atendida por um hospital.
- * Guarda apenas os dados usados nos cálculos (tempo médio, contagem por hospital, etc.).
+ * Representa uma requisição de bolsas de sangue feita por um hospital.
  */
 public class Requisicao {
 
-	/** Identificador da requisição, útil para rastrear qual thread a processou. */
+	/** Identificador da requisição. */
 	private String id;
 
-	/** Hospital que atendeu a requisição. */
+	/** Hospital que fez a requisição. */
 	private String hospitalId;
 
 	/** Tempo de atendimento em milissegundos. */
@@ -20,6 +21,15 @@ public class Requisicao {
 
 	/** Momento em que a requisição foi registrada. */
 	private LocalDateTime dataHora;
+
+	/** Tipo sanguíneo das bolsas pedidas (ex: O+). */
+	private String tipoSanguineo;
+
+	/** Quantidade de bolsas pedidas. */
+	private int quantidade;
+
+	/** Situação da requisição. Começa sempre PENDENTE. */
+	private StatusRequisicao status = StatusRequisicao.PENDENTE;
 
 	public Requisicao() {
 	}
@@ -67,6 +77,30 @@ public class Requisicao {
 		this.dataHora = dataHora;
 	}
 
+	public String getTipoSanguineo() {
+		return tipoSanguineo;
+	}
+
+	public void setTipoSanguineo(String tipoSanguineo) {
+		this.tipoSanguineo = tipoSanguineo;
+	}
+
+	public int getQuantidade() {
+		return quantidade;
+	}
+
+	public void setQuantidade(int quantidade) {
+		this.quantidade = quantidade;
+	}
+
+	public StatusRequisicao getStatus() {
+		return status;
+	}
+
+	public void setStatus(StatusRequisicao status) {
+		this.status = status;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (this == o) {
@@ -76,14 +110,17 @@ public class Requisicao {
 			return false;
 		}
 		return tempoAtendimento == outra.tempoAtendimento
+				&& quantidade == outra.quantidade
 				&& Objects.equals(id, outra.id)
 				&& Objects.equals(hospitalId, outra.hospitalId)
-				&& Objects.equals(dataHora, outra.dataHora);
+				&& Objects.equals(dataHora, outra.dataHora)
+				&& Objects.equals(tipoSanguineo, outra.tipoSanguineo)
+				&& status == outra.status;
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, hospitalId, tempoAtendimento, dataHora);
+		return Objects.hash(id, hospitalId, tempoAtendimento, dataHora, tipoSanguineo, quantidade, status);
 	}
 
 	@Override
@@ -93,6 +130,9 @@ public class Requisicao {
 				", hospitalId='" + hospitalId + '\'' +
 				", tempoAtendimento=" + tempoAtendimento +
 				", dataHora=" + dataHora +
+				", tipoSanguineo='" + tipoSanguineo + '\'' +
+				", quantidade=" + quantidade +
+				", status=" + status +
 				'}';
 	}
 
