@@ -1,99 +1,134 @@
 package io.github._ndrewss.rota_vital.requisicao.negocio.dominio;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
-/**
- * Representa uma requisição atendida por um hospital.
- * Guarda apenas os dados usados nos cálculos (tempo médio, contagem por hospital, etc.).
- */
 public class Requisicao {
 
-	/** Identificador da requisição, útil para rastrear qual thread a processou. */
-	private String id;
+    private String id;
+    private String hospitalId;
+    private long tempoAtendimento;
+    private LocalDateTime dataHora;
+    private StatusRequisicao status;
+    private List<UUID> bolsasPedidas;
 
-	/** Hospital que atendeu a requisição. */
-	private String hospitalId;
+    public Requisicao() {
+        this.status = StatusRequisicao.PENDENTE;
+        this.bolsasPedidas = new ArrayList<>();
+    }
 
-	/** Tempo de atendimento em milissegundos. */
-	private long tempoAtendimento;
+    public Requisicao(String hospitalId, long tempoAtendimento) {
+        this(null, hospitalId, tempoAtendimento, LocalDateTime.now(), StatusRequisicao.PENDENTE, List.of());
+    }
 
-	/** Momento em que a requisição foi registrada. */
-	private LocalDateTime dataHora;
+    public Requisicao(String id, String hospitalId, long tempoAtendimento, LocalDateTime dataHora) {
+        this(id, hospitalId, tempoAtendimento, dataHora, StatusRequisicao.PENDENTE, List.of());
+    }
 
-	public Requisicao() {
-	}
+    public Requisicao(String id, String hospitalId, long tempoAtendimento, LocalDateTime dataHora,
+            StatusRequisicao status, List<UUID> bolsasPedidas) {
+        this.id = id;
+        this.hospitalId = hospitalId;
+        this.tempoAtendimento = tempoAtendimento;
+        this.dataHora = dataHora;
+        this.status = status == null ? StatusRequisicao.PENDENTE : status;
+        this.bolsasPedidas = bolsasPedidas == null ? new ArrayList<>() : new ArrayList<>(bolsasPedidas);
+    }
 
-	public Requisicao(String hospitalId, long tempoAtendimento) {
-		this(null, hospitalId, tempoAtendimento, LocalDateTime.now());
-	}
+    public void iniciarAtendimento() {
+        this.status = StatusRequisicao.EM_ATENDIMENTO;
+    }
 
-	public Requisicao(String id, String hospitalId, long tempoAtendimento, LocalDateTime dataHora) {
-		this.id = id;
-		this.hospitalId = hospitalId;
-		this.tempoAtendimento = tempoAtendimento;
-		this.dataHora = dataHora;
-	}
+    public void concluirAtendimento() {
+        this.status = StatusRequisicao.ATENDIDA;
+    }
 
-	public String getId() {
-		return id;
-	}
+    public void manterPendente() {
+        this.status = StatusRequisicao.PENDENTE;
+    }
 
-	public void setId(String id) {
-		this.id = id;
-	}
+    public String getId() {
+        return id;
+    }
 
-	public String getHospitalId() {
-		return hospitalId;
-	}
+    public void setId(String id) {
+        this.id = id;
+    }
 
-	public void setHospitalId(String hospitalId) {
-		this.hospitalId = hospitalId;
-	}
+    public String getHospitalId() {
+        return hospitalId;
+    }
 
-	public long getTempoAtendimento() {
-		return tempoAtendimento;
-	}
+    public void setHospitalId(String hospitalId) {
+        this.hospitalId = hospitalId;
+    }
 
-	public void setTempoAtendimento(long tempoAtendimento) {
-		this.tempoAtendimento = tempoAtendimento;
-	}
+    public long getTempoAtendimento() {
+        return tempoAtendimento;
+    }
 
-	public LocalDateTime getDataHora() {
-		return dataHora;
-	}
+    public void setTempoAtendimento(long tempoAtendimento) {
+        this.tempoAtendimento = tempoAtendimento;
+    }
 
-	public void setDataHora(LocalDateTime dataHora) {
-		this.dataHora = dataHora;
-	}
+    public LocalDateTime getDataHora() {
+        return dataHora;
+    }
 
-	@Override
-	public boolean equals(Object o) {
-		if (this == o) {
-			return true;
-		}
-		if (!(o instanceof Requisicao outra)) {
-			return false;
-		}
-		return tempoAtendimento == outra.tempoAtendimento
-				&& Objects.equals(id, outra.id)
-				&& Objects.equals(hospitalId, outra.hospitalId)
-				&& Objects.equals(dataHora, outra.dataHora);
-	}
+    public void setDataHora(LocalDateTime dataHora) {
+        this.dataHora = dataHora;
+    }
 
-	@Override
-	public int hashCode() {
-		return Objects.hash(id, hospitalId, tempoAtendimento, dataHora);
-	}
+    public StatusRequisicao getStatus() {
+        return status;
+    }
 
-	@Override
-	public String toString() {
-		return "Requisicao{" +
-				"id='" + id + '\'' +
-				", hospitalId='" + hospitalId + '\'' +
-				", tempoAtendimento=" + tempoAtendimento +
-				", dataHora=" + dataHora +
-				'}';
-	}
+    public void setStatus(StatusRequisicao status) {
+        this.status = status;
+    }
 
+    public List<UUID> getBolsasPedidas() {
+        return Collections.unmodifiableList(bolsasPedidas);
+    }
+
+    public void setBolsasPedidas(List<UUID> bolsasPedidas) {
+        this.bolsasPedidas = bolsasPedidas == null ? new ArrayList<>() : new ArrayList<>(bolsasPedidas);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof Requisicao outra)) {
+            return false;
+        }
+        return tempoAtendimento == outra.tempoAtendimento
+                && Objects.equals(id, outra.id)
+                && Objects.equals(hospitalId, outra.hospitalId)
+                && Objects.equals(dataHora, outra.dataHora)
+                && status == outra.status
+                && Objects.equals(bolsasPedidas, outra.bolsasPedidas);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, hospitalId, tempoAtendimento, dataHora, status, bolsasPedidas);
+    }
+
+    @Override
+    public String toString() {
+        return "Requisicao{" +
+                "id='" + id + '\'' +
+                ", hospitalId='" + hospitalId + '\'' +
+                ", tempoAtendimento=" + tempoAtendimento +
+                ", dataHora=" + dataHora +
+                ", status=" + status +
+                ", bolsasPedidas=" + bolsasPedidas +
+                '}';
+    }
 }

@@ -161,6 +161,8 @@ Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo fo
 
 ![Quadro do Trello da equipe](./docs/evidencias/trello-quadro.png)
 
+## Expedição (simplificação #16)
+- `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória para manter o fluxo mínimo de expedição sem tabela adicional de guias neste estágio.
 
-
-
+## Expedição (simplificação #16)
+- `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória para manter o fluxo mínimo de expedição sem tabela adicional de guias neste estágio.

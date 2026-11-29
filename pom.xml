@@ -66,7 +66,32 @@
 			<artifactId>h2</artifactId>
 			<scope>test</scope>
 		</dependency>
-	</dependencies>
+            <!-- Cucumber + JUnit Platform Suite (Parte 18) -->
+            <dependency>
+                    <groupId>io.cucumber</groupId>
+                    <artifactId>cucumber-bom</artifactId>
+                    <version>7.20.1</version>
+                    <type>pom</type>
+                    <scope>import</scope>
+            </dependency>
+            <dependency>
+                    <groupId>io.cucumber</groupId>
+                    <artifactId>cucumber-java</artifactId>
+                    <version>7.20.1</version>
+                    <scope>test</scope>
+            </dependency>
+            <dependency>
+                    <groupId>io.cucumber</groupId>
+                    <artifactId>cucumber-junit-platform-engine</artifactId>
+                    <version>7.20.1</version>
+                    <scope>test</scope>
+            </dependency>
+            <dependency>
+                    <groupId>org.junit.platform</groupId>
+                    <artifactId>junit-platform-suite</artifactId>
+                    <scope>test</scope>
+            </dependency>
+    </dependencies>
 
 	<build>
 		<plugins>
