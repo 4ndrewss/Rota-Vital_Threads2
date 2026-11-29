@@ -77,6 +77,9 @@ No Estoque, o domínio é puro (sem Spring nem `jakarta.persistence`): a persist
 `ApiExceptionHandler`: dados inválidos 400, bolsa inexistente 404, já reservada 409, vencida 422.
 Uma bolsa vence no dia seguinte à data de validade (no próprio dia ainda pode ser reservada).
 
+Na **Expedição e Requisição**, o fluxo mínimo de atendimento integra com o Estoque via interface (`ReservaDeBolsas`), sem acoplamento direto às tabelas de bolsas. Para simplificar este estágio (#16), `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória (sem tabela adicional no banco), e o atendimento não realiza estorno automático (compensação) caso uma requisição peça múltiplas bolsas e uma delas seja recusada — recomenda-se usar uma bolsa por requisição nos cenários de demonstração.
+
+
 Cada contexto tem os subpacotes `apresentacao`, `negocio/aplicacao`, `negocio/dominio` e `dados`;
 os que ainda não têm classes contêm só um `package-info.java`.
 
@@ -161,8 +164,5 @@ Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo fo
 
 ![Quadro do Trello da equipe](./docs/evidencias/trello-quadro.png)
 
-## Expedição (simplificação #16)
 - `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória para manter o fluxo mínimo de expedição sem tabela adicional de guias neste estágio.
-
-## Expedição (simplificação #16)
-- `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória para manter o fluxo mínimo de expedição sem tabela adicional de guias neste estágio.
+- **Reserva de bolsas:** o atendimento não realiza estorno automático (compensação) caso uma requisição solicite múltiplas bolsas e uma delas seja recusada; recomenda-se usar uma bolsa por requisição nos cenários de demonstração.
