@@ -1,272 +1,12 @@
-# 🏥 Rota Vital — Processamento Sequencial e Paralelo
+# 🏥 Rota Vital
 
-Aplicação em Java com Spring Boot desenvolvida para comparar processamento sequencial e
-paralelo. O sistema gera requisições de atendimento hospitalar, agrupa os dados por hospital e
-calcula estatísticas utilizando uma ou várias threads.
+API em Java 21 + Spring Boot que gera requisições de atendimento hospitalar, calcula
+estatísticas por hospital de forma sequencial ou paralela (com N threads) e guarda o histórico
+das execuções no PostgreSQL. Roda em container e é publicada automaticamente pela esteira de CI/CD.
 
-Os testes utilizam cargas de 100 mil e 1 milhão de requisições, processadas com
-1, 2, 4 e 8 threads.
+🔗 **API pública:** <https://rota-vital-api.onrender.com>
 
----
-
-## 🐳 Como executar com Docker
-
-Só precisa do Docker instalado (não precisa de Java nem Maven na máquina). Sobe a API e o
-PostgreSQL do zero, igual em qualquer máquina:
-
-```bash
-cp .env.example .env          # 1ª vez: cria o .env com as variáveis (ajuste a senha)
-docker compose up -d --build  # compila, roda os testes e sobe API + banco
-docker compose ps             # os dois serviços devem aparecer como (healthy)
-```
-
-A API fica em `http://localhost:8080` (ou na porta definida em `API_PORT` no `.env`).
-
-```bash
-curl localhost:8080/actuator/health                                    # status da API e do banco
-curl "localhost:8080/estatisticas/sequencial?tamanho=100000"
-curl "localhost:8080/estatisticas/paralelo?tamanho=100000&threads=4"
-```
-
-| Comando | O que faz |
-| --- | --- |
-| `docker compose logs -f api` | acompanha o log da API |
-| `docker compose down` | para e remove os containers — **os dados continuam** no volume |
-| `docker compose down -v` | remove também o volume (apaga o banco) |
-
-### Variáveis (`.env`)
-
-| Variável | Para que serve |
-| --- | --- |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | banco criado pelo Postgres na 1ª subida e usado pela API |
-| `API_PORT` | porta da API no seu computador (padrão `8080`) |
-| `JAVA_TOOL_OPTIONS` | opções da JVM, ex.: `-XX:MaxRAMPercentage=75` |
-
-O `.env` está no `.gitignore` e no `.dockerignore`: a senha não vai para o repositório nem
-para dentro da imagem. O modelo versionado é o `.env.example`.
-
-> O Postgres só lê `DB_NAME`/`DB_USER`/`DB_PASSWORD` quando cria o banco, na 1ª subida.
-> Se mudar depois, rode `docker compose down -v` para recriar o volume.
-
-### Decisões do container
-
-**Imagem base: `eclipse-temurin`.** É a distribuição OpenJDK do Eclipse Adoptium: gratuita,
-certificada (TCK) e a imagem Java oficial mais usada no Docker Hub. A versão é a **21**, a mesma
-do `pom.xml`. O build usa `21-jdk` (precisa do compilador); a execução usa `21-jre-alpine`, que
-só tem o necessário para rodar e é bem menor. O banco é o `postgres:16-alpine` (oficial, mesma
-versão usada no desenvolvimento local).
-
-**Por que multi-stage.** O `Dockerfile` tem dois estágios:
-
-1. `build`: copia o código e roda `./mvnw package`, que **compila e roda os testes** (com H2 em
-   memória, sem precisar do Postgres) e gera o jar. Se um teste falhar, a imagem não é gerada.
-2. final: parte de uma imagem limpa só com a JRE e copia **apenas o jar** do 1º estágio.
-
-Assim a imagem que roda não carrega JDK, Maven, código-fonte nem dependências de teste
-(~390 MB contra ~950 MB do estágio de build), e menos coisa dentro é menos superfície de
-ataque. Ela também roda com um usuário sem privilégio (`app`), não como root. O cache do Maven
-(`~/.m2`) é montado como cache do BuildKit, então as dependências só são baixadas no 1º build.
-
-**Onde ficam os dados.** No PostgreSQL, que grava em `/var/lib/postgresql/data` dentro do
-container. Essa pasta é o **volume nomeado `rota-vital_db-data`**, gerenciado pelo Docker e
-separado do container: sobrevive a `docker compose down`, a rebuilds e a reinícios. Só
-`docker compose down -v` apaga. A API não guarda nada em disco (é *stateless*); tudo que ela
-persiste (ex.: a tabela `execucao_historico`) vai para o banco.
-
-**Como os serviços se encontram.** O Compose cria uma rede própria (`rota-vital_default`) e
-coloca os dois serviços nela. Dentro dessa rede, cada serviço é encontrado **pelo nome** (DNS
-interno do Docker): a API conecta em `jdbc:postgresql://db:5432/...`, onde `db` é o nome do
-serviço no `compose.yaml`. Por isso:
-
-- o banco **não publica porta** no seu computador, só a API o enxerga;
-- só a API publica porta (`API_PORT` → `8080` do container);
-- `depends_on` com `condition: service_healthy` faz a API só subir depois que o `pg_isready`
-  do banco responde;
-- a API também tem healthcheck: o Compose chama `/actuator/health`, que inclui o teste de
-  conexão com o banco (`"db": {"status": "UP"}`).
-
----
-
-## 🚀 Como executar sem Docker
-
-Requisitos: Java 21, Spring Boot 4.0.8 e Maven Wrapper incluso no projeto. A aplicação espera
-um PostgreSQL em `localhost:5432` (veja a seção 2 do [CONTRIBUTING](./CONTRIBUTING.md)); os
-testes usam H2 em memória e não precisam de banco.
-
-```bash
-# iniciar a aplicação
-./mvnw spring-boot:run
-
-# compilar
-./mvnw clean compile
-
-# executar os testes
-./mvnw test
-```
-
-No Windows, utilize `mvnw.cmd` no lugar de `./mvnw`.
-
-💡 Gerar 1 milhão de requisições pode consumir entre 150 e 200 MB de heap.
-Caso ocorra `OutOfMemoryError`, execute a aplicação com `-Xmx2g`.
-
----
-
-## ✅ Escopo entregue
-
-- Cálculo de estatísticas por hospital (sequencial e paralelo)
-- Divisão de carga entre threads com junção dos resultados parciais
-- Endpoints REST para as duas versões, com tempo de resposta medido
-- Comparação de desempenho documentada no relatório técnico
-
----
-
-## 🗂️ Estrutura do projeto
-
-```
-src/main/java/io/github/_ndrewss/rota_vital/
-├── RotaVitalApplication.java       # entrada da aplicação Spring Boot
-├── controller/
-│   ├── EstatisticaController.java  # endpoints REST que disparam o processamento
-│   ├── ApiExceptionHandler.java   # respostas de erro
-│   └── HistoricoController.java   # consulta paginada do histórico
-├── model/
-│   ├── Requisicao.java             # POJO com os dados usados nos cálculos
-│   ├── EstatisticaHospital.java    # acumulador por hospital (total, soma, média)
-│   └── ExecucaoHistorico.java      # execução persistida no banco
-├── repository/
-│   └── ExecucaoHistoricoRepository.java # acesso paginado ao histórico
-├── security/
-│   └── LimiteRequisicoesFilter.java # controle de taxa e concorrência
-├── service/
-│   ├── EstatisticaService.java     # cálculo das estatísticas + divisão da carga
-│   └── HistoricoService.java       # orçamento e registro de execuções
-└── util/
-    └── GeradorRequisicoes.java     # gerador de massa de dados fake
-```
-
-### `Requisicao`
-
-POJO simples com os campos usados nas contas:
-
-| Campo | Tipo | Descrição |
-| --- | --- | --- |
-| `id` | `String` | identificador da requisição |
-| `hospitalId` | `String` | hospital que atendeu |
-| `tempoAtendimento` | `long` | tempo de atendimento **em milissegundos** |
-| `dataHora` | `LocalDateTime` | momento do registro |
-
-Tem construtor vazio (para desserialização), construtor de atalho
-`Requisicao(hospitalId, tempoAtendimento)` que preenche a data com `now()`,
-construtor completo, getters/setters, `equals`/`hashCode` e `toString`.
-
-### `EstatisticaController`
-
-Expõe o processamento via HTTP e já devolve o tempo gasto, que é o número que
-interessa para a comparação.
-
-**Versão sequencial**
-
-```http
-GET /estatisticas/sequencial?tamanho=100000
-```
-
-**Versão paralela**
-
-```http
-GET /estatisticas/paralelo?tamanho=100000&threads=4
-```
-
-Ambas geram a massa de dados, rodam o processamento correspondente cronometrando com
-`System.nanoTime()` e respondem no mesmo formato:
-
-```json
-{
-  "tempoGastoMs": 42,
-  "totalHospitais": 10,
-  "resultado": {
-    "HOSP-01": {
-      "totalRequisicoes": 10012,
-      "somaTempoAtendimento": 25318744,
-      "media": 2528
-    }
-  }
-}
-```
-
-O tempo medido cobre **só o processamento** — a geração dos dados fica de fora.
-
-> Hoje o endpoint chama `GeradorRequisicoes.gerar(tamanho)` sem semente, então cada
-> chamada trabalha sobre uma massa diferente. Para comparar sequencial vs. threads de
-> forma justa, vale passar uma semente fixa.
-
-### Erros e histórico
-
-Parâmetros inválidos (`tamanho <= 0` ou `threads <= 0`) respondem **400** com um JSON dizendo o
-que errou, por exemplo `{"erro": "threads deve ser maior que zero"}`.
-
-Toda execução concluída com sucesso é gravada na tabela `execucao_historico` (tipo, tamanho, threads e tempo) e
-pode ser consultada, da mais recente para a mais antiga:
-
-```http
-GET /historico?pagina=0&limite=20
-```
-
-A resposta continua sendo um array JSON. `pagina` começa em zero (máximo 10000) e `limite`
-aceita de 1 a 100 registros. Sem parâmetros, retorna somente os 20 primeiros registros.
-Durante novas gravações, páginas posteriores podem mudar de posição; não são um retrato fixo.
-
-### Limites de recursos
-
-- **Carga:** de 1 a 1.000.000 requisições; **threads:** de 1 a 32. Valores fora dos limites
-  retornam HTTP 400 antes de gerar a massa ou criar threads.
-- **Taxa global por instância:** 60 chamadas por janela fixa de um minuto, incluindo chamadas
-  inválidas. No máximo 2 chamadas simultâneas. Excesso retorna HTTP 429 e `Retry-After`.
-  Todas as rotas passam pelo filtro, exceto `/actuator/health`.
-- **Armazenamento:** até 10.000 registros no histórico. Quando cheio, novas execuções retornam
-  HTTP 503; a consulta continua disponível. Não há exclusão automática: um responsável deve
-  exportar e remover registros antigos no banco, conforme a necessidade do projeto.
-  Se o banco já tiver mais registros antes da atualização, novas gravações ficam bloqueadas.
-
-As propriedades `rota.limites.requisicoes-por-minuto`, `rota.limites.requisicoes-simultaneas` e
-`rota.historico.max-registros` ficam em `application.properties`. O teto do histórico aceita
-configuração de 1 a 10000. A contagem e a inserção são serializadas até o commit na mesma instância.
-
-Esses controles foram preparados para **uma instância da API**, sem autenticação de usuários.
-Não use várias réplicas gravando no mesmo banco sem coordenar o orçamento de armazenamento e
-as cotas em um componente compartilhado. Para exposição pública, configure também autenticação
-e limites no gateway; o filtro local não protege contra saturação da rede ou ataques distribuídos.
-
----
-
-## 🗺️ Story map do PI
-
-O story map lê-se da esquerda para a direita (o fluxo de uso) e de cima para baixo (prioridade).
-A linha do topo é o *backbone*: as grandes atividades de quem usa a API. Cada linha de baixo é
-uma entrega.
-
-| | Gerar massa de dados | Processar | Comparar desempenho | Histórico |
-| --- | --- | --- | --- | --- |
-| **Já entregue antes deste PI** | gerar N requisições | sequencial e paralelo | tempo gasto em ms | entidade e repositório criados, ainda sem uso |
-| **Release 1 (este PI)** | — | **H1** validar `tamanho` e `threads` | — | **H2** registrar cada execução · **H3** consultar o histórico |
-| **Release 2 (ideias, não feitas)** | semente fixa | limites ajustáveis por perfil de uso | comparação entre execuções | filtrar o histórico por tipo |
-
-As histórias da Release 1 estão quebradas em tarefas, com o tipo de teste de cada uma, em
-[docs/pi-tdd.md](./docs/pi-tdd.md).
-
----
-
-## 🤖 Uso de IA
-
-Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia). Os testes, o código, o
-workflow de CI e a documentação inicial do PI foram rascunhados pelo Claude (Claude Code) e precisam ser
-lidos e validados pelo grupo antes do merge. O prompt usado e os limites do que foi verificado
-estão em [docs/pi-tdd.md](./docs/pi-tdd.md#uso-de-ia). Os ajustes de limites de recursos,
-paginação e Javadoc foram preparados pelo CodeRabbit Coding Agent a pedido do grupo e
-também aguardam validação humana.
-
----
-
-## 👥 Membros da Equipe
+## 👥 Integrantes
 
 | Integrante | GitHub |
 |---|---|
@@ -274,35 +14,153 @@ também aguardam validação humana.
 | Caio Gilles | [@CaioGilles](https://github.com/CaioGilles) |
 | Enzo Amorim | [@ENZOBRS](https://github.com/ENZOBRS) |
 | Gabriela Bayo | [@gabibayo](https://github.com/gabibayo) |
-| Glauco Santos| [@glaucosantos002](https://github.com/glaucosantos002) |
+| Glauco Santos | [@glaucosantos002](https://github.com/glaucosantos002) |
 | Gustavo Veloso | [@velosogustavo](https://github.com/velosogustavo) |
 
----
+## 🚀 Como executar
 
-## 📌 Gestão e Organização
+**Com Docker** (recomendado, sobe API + PostgreSQL):
 
-O acompanhamento das etapas de construção do Rota Vital, a divisão técnica da equipe e o backlog
-do projeto foram gerenciados via Trello.
+```bash
+cp .env.example .env
+docker compose up -d --build
+curl "localhost:8080/estatisticas/paralelo?tamanho=100000&threads=4"
+```
 
-📋 **Acesso ao Quadro:** [Acessar Trello da Equipe](https://trello.com/b/nTGVCC8F/rota-vitalthreads2)
+**Sem Docker:** suba um PostgreSQL em `localhost:5432` e rode `./mvnw spring-boot:run`
+(`mvnw.cmd` no Windows). Passo a passo na seção 2 do [CONTRIBUTING](./CONTRIBUTING.md#2-rodando-localmente).
 
-<img width="1914" height="846" alt="image" src="https://github.com/user-attachments/assets/c060417c-996a-44bd-a18e-3e4e4f50c8f5" />
+| Documento | Conteúdo |
+| --- | --- |
+| [docs/docker.md](./docs/docker.md) | comandos, variáveis do `.env` e decisões do container |
+| [docs/api.md](./docs/api.md) | endpoints, formato da resposta, erros e limites de recursos |
+| [docs/deploy.md](./docs/deploy.md) | pipeline CI/CD, segredos, rollback e evidências da E3 |
+| [docs/pi-tdd.md](./docs/pi-tdd.md) | histórias H1–H3, tarefas e relato do TDD |
 
----
+## 🧪 Testes
 
-## 📋 Convenções
+```bash
+./mvnw test                                       # suíte completa (H2 em memória, sem PostgreSQL)
+./mvnw -B -Dtest=ValidadorParametrosTest test     # uma classe só
+```
 
-- Tempos de atendimento sempre em **milissegundos**.
-- Código e comentários em português.
-- Indentação com tab, seguindo o padrão que o Spring Initializr gerou.
+Há testes unitários (regras e validação), de integração (repositório com H2) e de aceitação
+(endpoints HTTP, histórico e limites). A mesma suíte roda no [GitHub Actions](./.github/workflows/ci.yml)
+e, se falhar, barra a imagem e o deploy.
 
----
+## 🗂️ Estrutura
 
-## 📄 Relatório Técnico
+```
+src/main/java/io/github/_ndrewss/rota_vital/
+├── compartilhado/
+│   ├── apresentacao/        # ApiExceptionHandler (erros -> HTTP), LimiteRequisicoesFilter (taxa e concorrência)
+│   └── negocio/aplicacao/   # RelogioConfiguracao (bean java.time.Clock)
+├── estatistica/
+│   ├── apresentacao/        # EstatisticaController, HistoricoController
+│   ├── negocio/aplicacao/   # EstatisticaService (sequencial/paralelo), HistoricoService, ValidadorParametros
+│   ├── negocio/dominio/     # EstatisticaHospital, ExecucaoHistorico
+│   └── dados/               # ExecucaoHistoricoRepository, GeradorRequisicoes
+├── requisicao/
+│   └── negocio/dominio/     # Requisicao
+├── estoque/
+│   ├── apresentacao/        # EstoqueController (/estoque/bolsas) e DTOs de request/response
+│   ├── negocio/aplicacao/   # RegistrarBolsa, ConsultarBolsas, ReservarBolsa (usa Clock)
+│   ├── negocio/dominio/     # Bolsa (raiz), TipoSanguineo, Validade, Reserva, BolsaRepository (porta),
+│   │                        # BolsaVencida, BolsaJaReservada, BolsaNaoEncontrada; sem Spring nem JPA
+│   └── dados/               # BolsaRepositoryJpa, BolsaJpa (tabela bolsa), BolsaMapper, Spring Data interno
+└── expedicao/               # ainda sem classes
+src/test/java/...  # mesmos pacotes: *Test (unitário), *IntegracaoTest, *AceitacaoTest e *HttpTest
+```
 
-O relatório completo com justificativa, metodologia, resultados e análise está disponível em:
-[`relatorio_rota_vital.pdf`](./docs/relatorio_rota_vital.pdf)
+No Estoque, o domínio é puro (sem Spring nem `jakarta.persistence`): a persistência fica em
+`estoque/dados`, que converte `Bolsa` em `BolsaJpa` pelo mapper. Erros do Estoque viram HTTP no
+`ApiExceptionHandler`: dados inválidos 400, bolsa inexistente 404, já reservada 409, vencida 422.
+Uma bolsa vence no dia seguinte à data de validade (no próprio dia ainda pode ser reservada).
 
-## Simplificações assumidas
+Cada contexto tem os subpacotes `apresentacao`, `negocio/aplicacao`, `negocio/dominio` e `dados`;
+os que ainda não têm classes contêm só um `package-info.java`.
+
+## 🏛️ Arquitetura e dependências entre contextos
+
+O projeto é uma única aplicação Spring Boot, organizada em pacotes por contexto. O desenho dos
+contextos está no [mapa de contextos](./docs/arquitetura/Mapa_de_contextos.png).
+
+**Entre contextos**, a única dependência no código hoje é Estatística → Requisição:
+
+- A Estatística **nunca altera** uma `Requisicao` existente: o `EstatisticaService` usa apenas
+  getters para calcular.
+- A Estatística **cria** objetos `Requisicao` novos: o `GeradorRequisicoes` (`estatistica/dados`)
+  monta em memória a massa de dados sintética de cada cálculo. Eles não são gravados no banco.
+- A Requisição não depende da Estatística.
+- A classe `Requisicao` ainda tem setters públicos, então o compilador não impede alterações; a
+  regra é uma convenção a conferir na revisão.
+
+**Entre camadas:**
+
+- `negocio/dominio` não importa apresentação, aplicação, dados nem `org.springframework.web`.
+  Anotações JPA (`jakarta.persistence`) são aceitas.
+- `apresentacao` usa `negocio/aplicacao` e `negocio/dominio`; o `EstatisticaController` também chama
+  o `GeradorRequisicoes`, em `dados`.
+- `negocio/aplicacao` usa `negocio/dominio`; o `HistoricoService` também usa o
+  `ExecucaoHistoricoRepository`, em `dados`, e lança `ResponseStatusException`, do Spring Web.
+- `dados` usa `negocio/dominio`.
+
+## 🗺️ Story map do PI
+
+Da esquerda para a direita, o fluxo de uso; de cima para baixo, a prioridade.
+
+| | Gerar massa de dados | Processar | Comparar desempenho | Histórico |
+| --- | --- | --- | --- | --- |
+| **Antes do PI** | gerar N requisições | sequencial e paralelo | tempo gasto em ms | entidade e repositório, sem uso |
+| **Release 1 (este PI)** | — | **H1** validar `tamanho` e `threads` | — | **H2** registrar execução · **H3** consultar histórico |
+| **Release 2 (ideias)** | semente fixa | limites por perfil de uso | comparação entre execuções | filtrar histórico por tipo |
+
+## 📁 Evidências
+
+| Etapa | Onde |
+| --- | --- |
+| **E1 — Container** | [compose ps](./docs/evidencias/e1-compose-ps.png) · [healthcheck](./docs/evidencias/e1-api-health.png) · [requisição](./docs/evidencias/e1-api-sequencial.png) |
+| **E2 — TDD e testes** | [docs/pi-tdd.md](./docs/pi-tdd.md) · [testes](./src/test/java/) · [Actions](https://github.com/4ndrewss/Rota-Vital_Threads2/actions) |
+| **E3 — Deploy** | [docs/deploy.md](./docs/deploy.md#evidências) |
+
+## 🧭 Decisões
+
+| Decisão | Escolha | Por quê |
+| --- | --- | --- |
+| Imagem | `eclipse-temurin:21` multi-stage (JDK no build, JRE alpine na execução) + `postgres:16-alpine` | imagem final ~390 MB (vs ~950 MB), sem JDK/código-fonte, usuário não-root |
+| Dados | PostgreSQL em volume nomeado (Compose) e gerenciado (Render) | histórico sobrevive a reinícios e rebuilds |
+| Testes | JUnit 5 + MockMvc + H2 | suíte roda em segundos no build e no CI, sem banco externo |
+| Branches | GitHub Flow (`main` protegida + PRs) | simples, com revisão e check verde antes do merge |
+| CI/CD | GitHub Actions (testes → GHCR → deploy) + Render | integrado ao repo, imagens por SHA, deploy só com esteira verde |
+| Segredos | `.env` fora do Git + GitHub Secrets + variáveis do Render | nenhuma senha ou hook no repositório ou na imagem |
+
+## 🤖 Uso de IA
+
+Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo foi revisado pelo grupo.
+
+- **Claude (Claude Code):** testes, código, workflow de CI e documentação inicial do PI. Prompt e
+  limites em [docs/pi-tdd.md](./docs/pi-tdd.md#uso-de-ia). Também enxugou este README e separou os
+  detalhes em `docs/` (prompt: *"enxugar a documentação o máximo possível e remover o que era da entrega de Threads 2"*).
+  Fez também a reorganização dos pacotes por contexto, com a seção de arquitetura deste README
+  (prompt: *"Você vai executar quatro cartões de refatoração do projeto rota-vital (Java, Spring, Maven).
+  O objetivo é reorganizar os pacotes em contextos, sem mudar nenhum comportamento."*).
+  Implementou o domínio do Estoque com TDD, cartões #07 a #12, com commits test/feat/refactor
+  (prompt: *"Você vai executar a Fase 2 do projeto rota-vital: o domínio do Estoque, com TDD.
+  São os cartões #07 a #12."*).
+- **CodeRabbit Coding Agent:** limites de recursos, paginação, Javadoc e as correções de concorrência
+  e deploy por commit (*"separar as execuções manuais e enviar o commit exato pelo parâmetro ref"*).
+- **Gemini (Antigravity):** pipeline CI/CD e documentação de decisões e rollback (*"Estruturar o
+  pipeline completo de CI/CD no GitHub Actions (build e testes -> imagem Docker no GHCR com tags
+  latest e SHA -> deploy via Deploy Hook no Render com segredos no GitHub Secrets) e documentar
+  decisões e rollback no README"*).
+
+## 📋 Gestão e Organização
+* A Gestão do nosso projeto você pode acompanhar no [Trello da nossa equipe.](https://trello.com/b/nTGVCC8F/rota-vitalinfra).
+* Fluxo de branches e commits no [CONTRIBUTING](./CONTRIBUTING.md).
+* Convenções: tempos em milissegundos, código e comentários em português, indentação com tab.
+
+![Quadro do Trello da equipe](./docs/evidencias/trello-quadro.png)
+
+## Simplificações assumidas da Fase 3
 - O Estoque (EstoqueEmMemoria) e as guias de transporte (GuiaRepositoryEmMemoria) ficam em memória: os dados somem quando a API reinicia. Só as requisições são gravadas no Postgres.
 - Os endpoints não validam entrada (ex: quantidade negativa).
