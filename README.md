@@ -1,5 +1,7 @@
 # 🏥 Rota Vital
 
+[![CI/CD Pipeline](https://github.com/4ndrewss/Rota-Vital_Threads2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4ndrewss/Rota-Vital_Threads2/actions/workflows/ci.yml)
+
 API em Java 21 + Spring Boot que gera requisições de atendimento hospitalar, calcula
 estatísticas por hospital de forma sequencial ou paralela (com N threads) e guarda o histórico
 das execuções no PostgreSQL. Roda em container e é publicada automaticamente pela esteira de CI/CD.
@@ -44,9 +46,30 @@ curl "localhost:8080/estatisticas/paralelo?tamanho=100000&threads=4"
 ./mvnw -B -Dtest=ValidadorParametrosTest test     # uma classe só
 ```
 
-Há testes unitários (regras e validação), de integração (repositório com H2) e de aceitação
-(endpoints HTTP, histórico e limites). A mesma suíte roda no [GitHub Actions](./.github/workflows/ci.yml)
-e, se falhar, barra a imagem e o deploy.
+Há testes unitários (regras e validação), de integração (repositório com H2), de aceitação
+(endpoints HTTP, histórico e limites) e cenários BDD em Cucumber (`src/test/resources/features`,
+executados pelo `RunCucumberTest`).
+
+## ⚙️ Esteira (CI)
+
+O [workflow](./.github/workflows/ci.yml) roda em todo PR para a `main` e em todo push na `main`.
+Qualquer etapa que falhe deixa a esteira vermelha.
+
+| Check | O que faz |
+| --- | --- |
+| `1. Build e Testes` | `./mvnw -B verify` no Java 21 (com cache do Maven): unitários, integração (H2), aceitação e Cucumber. Publica o artefato `relatorios-de-teste` (surefire + HTML/JSON/JUnit do Cucumber), mesmo quando falha |
+| `2. Validação do container` | `docker build` do `Dockerfile`, sem publicar a imagem |
+| `3. Publicação da imagem (GHCR)` | só em push na `main`, depois dos dois acima: publica `ghcr.io/4ndrewss/rota-vital` |
+| `4. Deploy Automatizado (Render)` | só em push na `main`: aciona o deploy do commit aprovado |
+
+Para reproduzir localmente:
+
+```bash
+./mvnw -B verify "-Dcucumber.plugin=html:target/cucumber-reports/cucumber.html,json:target/cucumber-reports/cucumber.json,junit:target/cucumber-reports/cucumber.xml"
+docker build -t rota-vital:ci .
+```
+
+Detalhes de segredos, deploy e rollback em [docs/deploy.md](./docs/deploy.md).
 
 ## 🗂️ Estrutura
 
@@ -150,6 +173,9 @@ Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo fo
   Implementou o domínio do Estoque com TDD, cartões #07 a #12, com commits test/feat/refactor
   (prompt: *"Você vai executar a Fase 2 do projeto rota-vital: o domínio do Estoque, com TDD.
   São os cartões #07 a #12."*).
+  Estendeu a esteira na Fase 5: `./mvnw -B verify` com Cucumber, artefato com os relatórios de teste,
+  job separado de validação do container e esta seção de CI (prompt: *"Você vai executar a Fase 5
+  (Esteira) do projeto rota-vital: integração contínua com GitHub Actions."*).
 - **CodeRabbit Coding Agent:** limites de recursos, paginação, Javadoc e as correções de concorrência
   e deploy por commit (*"separar as execuções manuais e enviar o commit exato pelo parâmetro ref"*).
 - **Gemini (Antigravity):** pipeline CI/CD e documentação de decisões e rollback (*"Estruturar o

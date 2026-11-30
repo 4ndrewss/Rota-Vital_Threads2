@@ -1,13 +1,16 @@
 # 🔄 CI/CD, deploy e rollback (E3)
 
 A esteira está em [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) e roda no GitHub
-Actions em três estágios encadeados (`needs:`). Se um falha, os seguintes não começam.
+Actions em todo PR para a `main` e em todo push na `main`. Os estágios são encadeados (`needs:`):
+se um falha, os seguintes não começam.
 
-1. **`1. Build e Testes`**: em todo push e em todo PR para a `main`. Roda `./mvnw -B test`
-   (Java 21 Temurin) com a suíte completa.
-2. **`2. Imagem Docker (GHCR)`**: valida o build do `Dockerfile`; em push na `main`, publica
+1. **`1. Build e Testes`**: roda `./mvnw -B verify` (Java 21 Temurin, cache do Maven) com a suíte
+   completa, incluindo os cenários Cucumber, e publica o artefato `relatorios-de-teste`.
+2. **`2. Validação do container`**: roda em paralelo ao anterior e valida o build do `Dockerfile`
+   (`docker build`, sem publicar).
+3. **`3. Publicação da imagem (GHCR)`**: só em push na `main`, depois dos dois anteriores. Publica
    `ghcr.io/4ndrewss/rota-vital` com as tags `latest` e `<sha-curto>`.
-3. **`3. Deploy Automatizado (Render)`**: só na `main`. Chama o Deploy Hook do Render com
+4. **`4. Deploy Automatizado (Render)`**: só na `main`. Chama o Deploy Hook do Render com
    `ref=<SHA completo>`, e o Render reconstrói exatamente o commit aprovado. O Auto-Deploy do
    Render fica desligado, então só sobe o que passou na esteira.
 
