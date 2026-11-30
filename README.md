@@ -204,6 +204,3 @@ Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo fo
 * Convenções: tempos em milissegundos, código e comentários em português, indentação com tab.
 
 ![Quadro do Trello da equipe](./docs/evidencias/trello-quadro.png)
-
-- `GuiaTransporteRepositoryEmMemoria` armazena as guias emitidas em memória para manter o fluxo mínimo de expedição sem tabela adicional de guias neste estágio.
-- **Reserva de bolsas:** o atendimento não realiza estorno automático (compensação) caso uma requisição solicite múltiplas bolsas e uma delas seja recusada; recomenda-se usar uma bolsa por requisição nos cenários de demonstração.
