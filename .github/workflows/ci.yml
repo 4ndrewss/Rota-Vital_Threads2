@@ -194,21 +194,38 @@ jobs:
           echo "::error::Deploy ${DEPLOY_ID} não ficou live em 20 minutos (último status: '${STATUS}')."
           exit 1
 
-      # Smoke test: /historico consulta o PostgreSQL, então um 200 aqui indica API e banco no ar.
+      # Smoke test: /estoque/bolsas (novo contexto de Estoque) e /historico consultam o PostgreSQL,
+      # então HTTP 200 nos dois indica que a versão refatorada e o banco estão no ar.
       # O /actuator/health fica só em 127.0.0.1:8081 dentro do container e não é público.
       # Espera até 10 minutos para cobrir o "acordar" do plano gratuito do Render.
       - name: Verifica a URL pública (smoke test)
         run: |
-          ALVO="${URL_PUBLICA}/historico?pagina=0&limite=1"
+          ALVO_ESTOQUE="${URL_PUBLICA}/estoque/bolsas"
+          ALVO_HISTORICO="${URL_PUBLICA}/historico?pagina=0&limite=1"
+          ESTOQUE_OK=false
           for i in $(seq 1 40); do
-            HTTP_STATUS=$(curl --silent --output /tmp/smoke.json --max-time 60 -w "%{http_code}" "$ALVO" || true)
-            echo "Tentativa $i: GET $ALVO -> HTTP ${HTTP_STATUS}"
+            HTTP_STATUS=$(curl --silent --output /tmp/smoke_estoque.json --max-time 60 -w "%{http_code}" "$ALVO_ESTOQUE" || true)
+            echo "Tentativa $i: GET $ALVO_ESTOQUE -> HTTP ${HTTP_STATUS}"
             if [ "$HTTP_STATUS" = "200" ]; then
-              cat /tmp/smoke.json; echo ""
-              echo "URL pública respondendo."
-              exit 0
+              cat /tmp/smoke_estoque.json; echo ""
+              ESTOQUE_OK=true
+              break
             fi
             sleep 15
           done
-          echo "::error::A URL pública ${URL_PUBLICA} não respondeu 200 em /historico em 10 minutos."
+          if [ "$ESTOQUE_OK" != "true" ]; then
+            echo "::error::A URL pública ${URL_PUBLICA} não respondeu 200 em /estoque/bolsas em 10 minutos."
+            exit 1
+          fi
+          for i in $(seq 1 5); do
+            HTTP_STATUS=$(curl --silent --output /tmp/smoke_historico.json --max-time 60 -w "%{http_code}" "$ALVO_HISTORICO" || true)
+            echo "Verificação histórico ($i): GET $ALVO_HISTORICO -> HTTP ${HTTP_STATUS}"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              cat /tmp/smoke_historico.json; echo ""
+              echo "URL pública respondendo (/estoque/bolsas e /historico)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::A URL pública ${URL_PUBLICA} não respondeu 200 em /historico após /estoque/bolsas responder."
           exit 1

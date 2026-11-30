@@ -60,7 +60,7 @@ Qualquer etapa que falhe deixa a esteira vermelha.
 | `1. Build e Testes` | `./mvnw -B verify` no Java 21 (com cache do Maven): unitários, integração (H2), aceitação e Cucumber. Publica o artefato `relatorios-de-teste` (surefire + HTML/JSON/JUnit do Cucumber), mesmo quando falha |
 | `2. Validação do container` | `docker build` do `Dockerfile`, sem publicar a imagem |
 | `3. Publicação da imagem (GHCR)` | só em push na `main`, depois dos dois acima: publica `ghcr.io/4ndrewss/rota-vital` |
-| `4. Deploy Automatizado (Render)` | só em push na `main`, depois dos três acima: aciona o deploy do commit aprovado, espera o Render publicá-lo (com `RENDER_API_KEY`) e reprova se `GET /historico` na URL pública não responder 200 em 10 min |
+| `4. Deploy Automatizado (Render)` | só em push na `main`, depois dos três acima: aciona o deploy do commit aprovado, espera o Render publicá-lo (com `RENDER_API_KEY`) e reprova se `GET /estoque/bolsas` e `GET /historico` na URL pública não responderem 200 em 10 min |
 
 Para reproduzir localmente:
 

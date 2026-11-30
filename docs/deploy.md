@@ -17,9 +17,9 @@ se um falha, os seguintes não começam.
      (`GET /v1/services/<srv>/deploys/<dep>`) a cada 15 s, por até 20 min, e reprova em
      `build_failed`, `update_failed`, `pre_deploy_failed`, `canceled` ou `deactivated`. Sem o secret,
      o job emite um *warning* e pula esta etapa.
-   - **Smoke test da URL pública:** `GET /historico?pagina=0&limite=1` (que consulta o PostgreSQL)
-     precisa responder 200 em até 10 min, tempo que cobre o "acordar" do plano gratuito. Se não
-     responder, o job reprova.
+   - **Smoke test da URL pública:** `GET /estoque/bolsas` (contexto de Estoque) e
+     `GET /historico?pagina=0&limite=1` (ambos consultando o PostgreSQL) precisam responder 200 em
+     até 10 min, tempo que cobre o "acordar" do plano gratuito. Se qualquer um falhar, o job reprova.
 
 As execuções da `main` são serializadas; execuções manuais usam outro grupo de concorrência.
 
