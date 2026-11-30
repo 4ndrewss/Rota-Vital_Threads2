@@ -132,8 +132,12 @@ jobs:
     needs: imagem
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      URL_PUBLICA: https://rota-vital-api.onrender.com
     steps:
       - name: Aciona Deploy Hook no Render
+        id: hook
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
           DEPLOY_REF: ${{ github.sha }}
@@ -152,3 +156,76 @@ jobs:
             exit 1
           fi
           echo "Deploy acionado com sucesso no Render (HTTP $HTTP_STATUS)!"
+          # O id do deploy vem na resposta ({"deploy":{"id":"dep-..."}}); o id do serviço (srv-...)
+          # está no caminho da URL do hook. Nenhum dos dois é segredo; a chave (?key=) não é exposta.
+          echo "deploy_id=$(jq -r '.deploy.id // empty' /tmp/render_response.txt)" >> "$GITHUB_OUTPUT"
+          SERVICE_PATH="${RENDER_DEPLOY_HOOK_URL%%\?*}"
+          echo "service_id=${SERVICE_PATH##*/}" >> "$GITHUB_OUTPUT"
+
+      # Com o secret RENDER_API_KEY, espera o Render terminar o deploy deste commit e reprova se
+      # o build ou a troca de versão falhar. Sem o secret, avisa e segue só com o smoke test abaixo,
+      # que nesse caso pode estar testando a versão anterior (o Render só troca quando a nova sobe).
+      - name: Aguarda o deploy ficar live no Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ steps.hook.outputs.service_id }}
+          DEPLOY_ID: ${{ steps.hook.outputs.deploy_id }}
+        run: |
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "::warning::Secret RENDER_API_KEY não configurado: não dá para confirmar que o commit ${GITHUB_SHA::7} ficou live. Seguindo só com o smoke test da URL pública."
+            exit 0
+          fi
+          if [ -z "$SERVICE_ID" ] || [ -z "$DEPLOY_ID" ]; then
+            echo "::error::Não foi possível obter o id do serviço ou do deploy a partir do hook."
+            exit 1
+          fi
+          for i in $(seq 1 80); do
+            STATUS=$(curl --fail --silent --show-error --max-time 30 \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" -H "Accept: application/json" \
+              "https://api.render.com/v1/services/${SERVICE_ID}/deploys/${DEPLOY_ID}" | jq -r '.status')
+            echo "Tentativa $i: deploy ${DEPLOY_ID} está '${STATUS}'"
+            case "$STATUS" in
+              live) echo "Deploy do commit ${GITHUB_SHA::7} está live."; exit 0 ;;
+              build_failed|update_failed|pre_deploy_failed|canceled|deactivated)
+                echo "::error::Deploy ${DEPLOY_ID} terminou com status '${STATUS}' no Render."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Deploy ${DEPLOY_ID} não ficou live em 20 minutos (último status: '${STATUS}')."
+          exit 1
+
+      # Smoke test: /estoque/bolsas (novo contexto de Estoque) e /historico consultam o PostgreSQL,
+      # então HTTP 200 nos dois indica que a versão refatorada e o banco estão no ar.
+      # O /actuator/health fica só em 127.0.0.1:8081 dentro do container e não é público.
+      # Espera até 10 minutos para cobrir o "acordar" do plano gratuito do Render.
+      - name: Verifica a URL pública (smoke test)
+        run: |
+          ALVO_ESTOQUE="${URL_PUBLICA}/estoque/bolsas"
+          ALVO_HISTORICO="${URL_PUBLICA}/historico?pagina=0&limite=1"
+          ESTOQUE_OK=false
+          for i in $(seq 1 40); do
+            HTTP_STATUS=$(curl --silent --output /tmp/smoke_estoque.json --max-time 60 -w "%{http_code}" "$ALVO_ESTOQUE" || true)
+            echo "Tentativa $i: GET $ALVO_ESTOQUE -> HTTP ${HTTP_STATUS}"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              cat /tmp/smoke_estoque.json; echo ""
+              ESTOQUE_OK=true
+              break
+            fi
+            sleep 15
+          done
+          if [ "$ESTOQUE_OK" != "true" ]; then
+            echo "::error::A URL pública ${URL_PUBLICA} não respondeu 200 em /estoque/bolsas em 10 minutos."
+            exit 1
+          fi
+          for i in $(seq 1 5); do
+            HTTP_STATUS=$(curl --silent --output /tmp/smoke_historico.json --max-time 60 -w "%{http_code}" "$ALVO_HISTORICO" || true)
+            echo "Verificação histórico ($i): GET $ALVO_HISTORICO -> HTTP ${HTTP_STATUS}"
+            if [ "$HTTP_STATUS" = "200" ]; then
+              cat /tmp/smoke_historico.json; echo ""
+              echo "URL pública respondendo (/estoque/bolsas e /historico)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::A URL pública ${URL_PUBLICA} não respondeu 200 em /historico após /estoque/bolsas responder."
+          exit 1
