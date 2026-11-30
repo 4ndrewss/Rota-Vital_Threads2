@@ -60,7 +60,7 @@ Qualquer etapa que falhe deixa a esteira vermelha.
 | `1. Build e Testes` | `./mvnw -B verify` no Java 21 (com cache do Maven): unitários, integração (H2), aceitação e Cucumber. Publica o artefato `relatorios-de-teste` (surefire + HTML/JSON/JUnit do Cucumber), mesmo quando falha |
 | `2. Validação do container` | `docker build` do `Dockerfile`, sem publicar a imagem |
 | `3. Publicação da imagem (GHCR)` | só em push na `main`, depois dos dois acima: publica `ghcr.io/4ndrewss/rota-vital` |
-| `4. Deploy Automatizado (Render)` | só em push na `main`: aciona o deploy do commit aprovado |
+| `4. Deploy Automatizado (Render)` | só em push na `main`, depois dos três acima: aciona o deploy do commit aprovado, espera o Render publicá-lo (com `RENDER_API_KEY`) e reprova se `GET /historico` na URL pública não responder 200 em 10 min |
 
 Para reproduzir localmente:
 
@@ -69,7 +69,18 @@ Para reproduzir localmente:
 docker build -t rota-vital:ci .
 ```
 
-Detalhes de segredos, deploy e rollback em [docs/deploy.md](./docs/deploy.md).
+## 🌐 Deploy
+
+Cada merge na `main` que passa pelos checks `1` e `2` vai sozinho para <https://rota-vital-api.onrender.com>.
+A imagem é publicada no GHCR, o Deploy Hook do Render recebe o SHA do commit e a esteira confere a
+URL pública no fim. Não existe deploy manual no fluxo normal.
+
+- **Variáveis** (sem valores no repositório): no Render, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `PORT` e
+  `JAVA_TOOL_OPTIONS` (opcional); no GitHub Secrets, `RENDER_DEPLOY_HOOK_URL` e `RENDER_API_KEY`.
+- **Reverter:** no painel do Render, *Events → deploy estável → Rollback to this deploy*. Também dá
+  para usar `git revert` num PR, e a esteira publica a versão revertida.
+
+Passo a passo, tabela de variáveis e limites da verificação em [docs/deploy.md](./docs/deploy.md).
 
 ## 🗂️ Estrutura
 
@@ -176,6 +187,10 @@ Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); tudo fo
   Estendeu a esteira na Fase 5: `./mvnw -B verify` com Cucumber, artefato com os relatórios de teste,
   job separado de validação do container e esta seção de CI (prompt: *"Você vai executar a Fase 5
   (Esteira) do projeto rota-vital: integração contínua com GitHub Actions."*).
+  Na Fase 6, auditou o deploy (needs, segredos, variáveis), acrescentou ao job de deploy a espera pelo
+  Render e o smoke test da URL pública, testou a API pública com curl e documentou deploy, variáveis e
+  rollback (prompt: *"Você vai executar a Fase 6 (Deploy) do projeto rota-vital: cada merge na main
+  deve chegar sozinho a um ambiente público, só com a esteira verde."*).
 - **CodeRabbit Coding Agent:** limites de recursos, paginação, Javadoc e as correções de concorrência
   e deploy por commit (*"separar as execuções manuais e enviar o commit exato pelo parâmetro ref"*).
 - **Gemini (Antigravity):** pipeline CI/CD e documentação de decisões e rollback (*"Estruturar o
