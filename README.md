@@ -308,40 +308,6 @@ Da esquerda para a direita, o fluxo de uso; de cima para baixo, a prioridade.
 Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); as contribuições
 devem ser revisadas pelo grupo antes do commit.
 
-- **Claude (Claude Code):** testes, código, workflow de CI e documentação inicial do PI. Prompt e
-  limites em [docs/pi-tdd.md](./docs/pi-tdd.md#uso-de-ia). Também enxugou este README e separou os
-  detalhes em `docs/` (prompt: *"enxugar a documentação o máximo possível e remover o que era da entrega de Threads 2"*).
-  Fez também a reorganização dos pacotes por contexto, com a seção de arquitetura deste README
-  (prompt: *"Você vai executar quatro cartões de refatoração do projeto rota-vital (Java, Spring, Maven).
-  O objetivo é reorganizar os pacotes em contextos, sem mudar nenhum comportamento."*).
-  Implementou o domínio do Estoque com TDD, cartões #07 a #12, com commits test/feat/refactor
-  (prompt: *"Você vai executar a Fase 2 do projeto rota-vital: o domínio do Estoque, com TDD.
-  São os cartões #07 a #12."*).
-  Estendeu a esteira na Fase 5: `./mvnw -B verify` com Cucumber, artefato com os relatórios de teste,
-  job separado de validação do container e esta seção de CI (prompt: *"Você vai executar a Fase 5
-  (Esteira) do projeto rota-vital: integração contínua com GitHub Actions."*).
-  Na Fase 6, auditou o deploy (needs, segredos, variáveis), acrescentou ao job de deploy a espera pelo
-  Render e o smoke test da URL pública, testou a API pública com curl e documentou deploy, variáveis e
-  rollback (prompt: *"Você vai executar a Fase 6 (Deploy) do projeto rota-vital: cada merge na main
-  deve chegar sozinho a um ambiente público, só com a esteira verde."*).
-
-- **CodeRabbit Coding Agent:** limites de recursos, paginação, Javadoc e as correções de concorrência
-  e deploy por commit (*"separar as execuções manuais e enviar o commit exato pelo parâmetro ref"*).
-
-- **Gemini (Antigravity):** pipeline CI/CD e documentação de decisões e rollback (*"Estruturar o
-  pipeline completo de CI/CD no GitHub Actions (build e testes -> imagem Docker no GHCR com tags
-  latest e SHA -> deploy via Deploy Hook no Render com segredos do GitHub Secrets) e documentar
-  decisões e rollback no README"*).
-
-- **ChatGPT:** atualização do README para o card #25 da Fase 7, com base nos arquivos
-  das branches `main` e `fase07/readme-e-entrega` e no planejamento da Parte 2. Prompt:
-  *"Documentar os quatro contextos e suas três camadas com a árvore real da main, o agregado
-  Bolsa, as diferenças em relação ao plano, os comandos de execução e testes, a documentação
-  de arquitetura e o deploy, preservando as contribuições existentes."* A alteração é apenas
-  documental e foi revisada pelo grupo.
-
-**Ferramenta, finalidade e validação**
-
 | Ferramenta | Finalidade | Como foi validado |
 | --- | --- | --- |
 | Claude (chat) | planejamento das fases, organização dos cards no Trello e revisão de código e do README | sugestões conferidas pelo grupo antes de aplicar; o que virou código ou README passou pela esteira e pela revisão do PR |
