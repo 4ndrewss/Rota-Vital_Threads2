@@ -2,12 +2,10 @@
 
 [![CI/CD Pipeline](https://github.com/4ndrewss/Rota-Vital_Threads2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4ndrewss/Rota-Vital_Threads2/actions/workflows/ci.yml)
 
-API em Java 21 + Spring Boot para cadastro e reserva de bolsas de sangue, atendimento de
-requisições hospitalares e emissão de guias de transporte. Também gera requisições sintéticas,
-calcula estatísticas por hospital de forma sequencial ou paralela (com N threads) e guarda o
-histórico das execuções no PostgreSQL. Roda em container e é publicada automaticamente pela esteira de CI/CD.
+API em Java 21 + Spring Boot para cadastro e reserva de bolsas de sangue, atendimento de requisições hospitalares e emissão de guias de transporte. Também gera requisições sintéticas, calcula estatísticas por hospital de forma sequencial ou paralela (com N threads) e guarda o histórico das execuções no PostgreSQL. Roda em container e é publicada automaticamente pela esteira de CI/CD.
 
-🔗 **API pública:** <https://rota-vital-api.onrender.com>
+🔗 **API pública:** <https://rota-vital-api.onrender.com>  
+🎥 **Vídeo de Demonstração (Screencast):** [Fluxo Ponta a Ponta e Pipeline CI/CD — Rota Vital](https://youtu.be/nv2uLl_aMBk?is=UrENfRqmlEQnh4ZF)
 
 ## 👥 Integrantes
 
