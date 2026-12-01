@@ -338,7 +338,25 @@ devem ser revisadas pelo grupo antes do commit.
   *"Documentar os quatro contextos e suas três camadas com a árvore real da main, o agregado
   Bolsa, as diferenças em relação ao plano, os comandos de execução e testes, a documentação
   de arquitetura e o deploy, preservando as contribuições existentes."* A alteração é apenas
-  documental e deve ser revisada antes do commit.
+  documental e foi revisada pelo grupo.
+
+**Ferramenta, finalidade e validação**
+
+| Ferramenta | Finalidade | Como foi validado |
+| --- | --- | --- |
+| Claude (chat) | planejamento das fases, organização dos cards no Trello e revisão de código e do README | sugestões conferidas pelo grupo antes de aplicar; o que virou código ou README passou pela esteira e pela revisão do PR |
+| Claude (Claude Code) | Fases 1 e 2: pacotes por contexto e domínio do Estoque com TDD (#03 a #12) | commits `test:` vermelhos seguidos de `feat:` verdes; `./mvnw test` rodado pelo grupo e revisão do PR antes do merge |
+| Gemini | Fases 3 e 4: integração entre Estoque, Requisição e Expedição (#13 a #19) e cenários BDD com Cucumber | cenários Cucumber e testes rodando no `./mvnw -B verify` da esteira e revisão do PR #16 antes do merge |
+| Claude (Claude Code) | Fase 5: esteira com `verify`, Cucumber, relatórios e validação do container | PR com a esteira verde e um PR de teste com a esteira vermelha ([evidências](./docs/deploy.md#evidências)) |
+| Claude (Claude Code) | Fase 6: espera pelo Render, smoke test da URL pública e docs de deploy | execução verde do job de deploy e `curl` na API pública (`GET /estoque/bolsas` e `GET /historico` com 200) |
+| Claude (Claude Code) | Fase 7: conferência de `docs/arquitetura/` e desta seção de Uso de IA | leitura pelo grupo, links e arquivos conferidos no PR #19 |
+| ChatGPT | Fase 7: seção de Arquitetura do README (card #25) | conferência com a árvore real da `main` e revisão do grupo no PR #19 |
+
+**Validação:** `./mvnw -B verify` na esteira a cada PR e conferência manual pelo grupo antes do merge.
+
+Usamos apenas dados sintéticos: a massa de requisições é gerada pelo `GeradorRequisicoes` e as
+bolsas dos testes e da demonstração são fictícias. Nenhum dado real de paciente, doador ou hospital
+foi enviado às ferramentas de IA.
 
 ## 📋 Gestão e Organização
 
