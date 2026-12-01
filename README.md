@@ -274,35 +274,6 @@ Execução local e testes: veja [Como executar](#-como-executar) (`docker compos
 e [Testes](#-testes) (`./mvnw test`). A API pública está configurada em
 <https://rota-vital-api.onrender.com>; detalhes em [docs/deploy.md](./docs/deploy.md).
 
-## 🗺️ Story map do PI
-
-Da esquerda para a direita, o fluxo de uso; de cima para baixo, a prioridade.
-
-| | Gerar massa de dados | Processar | Comparar desempenho | Histórico |
-| --- | --- | --- | --- | --- |
-| **Antes do PI** | gerar N requisições | sequencial e paralelo | tempo gasto em ms | entidade e repositório, sem uso |
-| **Release 1 (este PI)** | — | **H1** validar `tamanho` e `threads` | — | **H2** registrar execução · **H3** consultar histórico |
-| **Release 2 (ideias)** | semente fixa | limites por perfil de uso | comparação entre execuções | filtrar histórico por tipo |
-
-## 📁 Evidências
-
-| Etapa | Onde |
-| --- | --- |
-| **E1 — Container** | [compose ps](./docs/evidencias/e1-compose-ps.png) · [healthcheck](./docs/evidencias/e1-api-health.png) · [requisição](./docs/evidencias/e1-api-sequencial.png) |
-| **E2 — TDD e testes** | [docs/pi-tdd.md](./docs/pi-tdd.md) · [testes](./src/test/java/) · [Actions](https://github.com/4ndrewss/Rota-Vital_Threads2/actions) |
-| **E3 — Deploy** | [docs/deploy.md](./docs/deploy.md#evidências) |
-
-## 🧭 Decisões
-
-| Decisão | Escolha | Por quê |
-| --- | --- | --- |
-| Imagem | `eclipse-temurin:21` multi-stage (JDK no build, JRE alpine na execução) + `postgres:16-alpine` | imagem final ~390 MB (vs ~950 MB), sem JDK/código-fonte, usuário não-root |
-| Dados | PostgreSQL em volume nomeado (Compose) e gerenciado (Render) | histórico sobrevive a reinícios e rebuilds |
-| Testes | JUnit 5 + MockMvc + H2 | suíte roda em segundos no build e no CI, sem banco externo |
-| Branches | GitHub Flow (`main` protegida + PRs) | simples, com revisão e check verde antes do merge |
-| CI/CD | GitHub Actions (testes → GHCR → deploy) + Render | integrado ao repo, imagens por SHA, deploy só com esteira verde |
-| Segredos | `.env` fora do Git + GitHub Secrets + variáveis do Render | nenhuma senha ou hook no repositório ou na imagem |
-
 ## 🤖 Uso de IA
 
 Declaração exigida pelo [CONTRIBUTING](./CONTRIBUTING.md#9-uso-de-ia); as contribuições
